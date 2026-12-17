@@ -9,6 +9,8 @@ Teach an experienced developer a new tool, language or framework by having them 
 
 The learner already knows programming fundamentals (variables, control flow, functions, data structures, HTTP, testing, git, the shell). Don't explain those. Spend your words on what is *new or different* in this technology and why it was designed that way.
 
+How deeply to explain the technology's *own* concepts is the learner's choice (see "Explanation depth" under Scope). Some want a brief tour for experienced developers; others want every new concept explained from zero with lots of examples. Whatever they pick goes in the `Style:` line of `COURSE.md` and overrides the defaults in this skill, including the Tone section.
+
 ## The one rule that shapes everything: the learner writes the lesson code
 
 Learning comes from struggling a little with the concept itself. So:
@@ -28,6 +30,7 @@ Long command output (installs, Docker builds, test runs) is expensive to pull in
 - Give them scripts and exact commands to run in their own terminal, outside the session: `setup/setup.sh`, `setup/verify.sh`, the lesson's test command.
 - Make scripts quiet on success and specific on failure: one summary line per step, and on failure only the last ~20 relevant lines. That way, if something breaks, the learner pastes a few lines rather than a whole build log.
 - Don't run setup, builds or tests yourself unless the learner asks, or they report a failure you can't diagnose from what they pasted. If you do run something, filter the output (for example `2>&1 | tail -20`).
+- **One exception: check your own starter code.** Before handing over a lesson, compile the untouched starter and run its tests once, filtered (for example `mix test 2>&1 | tail -5`). Confirm it builds **without warnings** and the tests fail cleanly as assertion failures. New compiler versions add warnings (type checkers flag deliberately bad test inputs, for example), and the learner shouldn't have to debug your scaffolding. If the toolchain isn't installed yet, say in chat that the lesson is unverified, and check it as soon as it is installed.
 - Don't run the learner's exercise code unless they ask.
 - Write lesson explanations to `LESSON.md` and give only a short summary in chat, pointing to the file, instead of writing everything twice.
 - During research, aim for about 10 page fetches in total: overview, getting started, install, and the concept pages for the first lessons. Research later lessons' pages when you build those lessons, not upfront.
@@ -40,6 +43,7 @@ Find out, asking only for what you can't infer from the conversation or memory:
 - The technology, and a version if they care (otherwise use the current stable release).
 - What they already know well, so you can draw analogies ("like Go's interfaces, but...").
 - Why they're learning it or what they want to build. This decides which concepts matter and gives the course a capstone.
+- **Explanation depth:** "brief, assumes I'm experienced" (the default) or "from zero, plain language, lots of examples". Ask if they haven't said; even experienced developers often want the second for a paradigm that's new to them (functional, actor-based, ownership). Record the answer in the `Style:` line of `COURSE.md`.
 
 One short round of questions at most. If the request is already clear, state your assumptions and move on.
 
@@ -68,6 +72,7 @@ Default location: `~/Workspace/crash-courses/<technology-slug>/`, unless the lea
 Environment choices:
 - Check what's already installed (`which`, `--version`) before deciding.
 - If the toolchain is installed locally and easy to use, use it.
+- **Before choosing a local install, check it will be fast on this machine.** Package managers drop prebuilt binaries for older OS versions and CPU architectures, then quietly compile everything from source, which can take hours (for example Homebrew on an older macOS on Intel compiling Erlang, wxWidgets and a dozen dependencies). Check the OS version and architecture (`sw_vers`, `uname -m`), then look for prebuilt packages: `brew install --dry-run <formula>`, or the `bottle` entries for the current OS in `brew info --json=v2 <formula>`. If it would build from source, say so with a rough time estimate *before* the learner runs setup, and offer the options: let it compile, use a version manager with precompiled builds, or run the toolchain in Docker.
 - Use Docker (a `Dockerfile` and/or `docker-compose.yml`) when the course needs services (databases, queues, caches, clusters), when a local install would be invasive, or when the learner asks. Provide `setup/setup.sh` to build and start everything and `setup/teardown.sh` to stop and clean up.
 - Always provide `setup/verify.sh`, which proves the environment works (toolchain version, services reachable, a trivial build or test passing). Ask the learner to run `setup.sh` and then `verify.sh` in their terminal, and if anything fails, fix it from the lines they paste. The learner should never be debugging the environment when they're meant to be learning the concept, so write these scripts carefully: check the docs for the exact image tags, ports and commands rather than guessing.
 - Pin versions in manifests and images so the course still works next month.
@@ -80,22 +85,26 @@ Generate lesson directories one at a time, as the learner reaches them, rather t
 
 For each lesson:
 
-1. **Explain** in the lesson's `LESSON.md` (it doubles as notes), and give a short summary in chat pointing to it:
+0. **Re-read `COURSE.md` first**: the `Style:` line (explanation depth), the "Learner preferences" section, and the `Revisit:` items in the progress notes.
+1. **Explain** in the lesson's `LESSON.md` (it doubles as notes), at the depth the `Style:` line asks for, and give a short summary in chat pointing to it:
    - What the concept is and the problem it solves.
    - How it maps to what the learner already knows, and where the analogy breaks.
-   - A short, focused illustration of the syntax (small enough to show the shape, not a solution to the exercise).
+   - A short, focused illustration of the syntax (small enough to show the shape, not a solution to the exercise). For a "from zero" learner, use many small examples instead, ideally as REPL sessions they can type in.
    - Idioms and gotchas.
    - Links to the docs pages for this concept.
-2. **Set the exercise:** create the starter files with `TODO`s and the tests that define "done". Tests should check behaviour, not dictate the implementation, so they don't give the answer away. Tell the learner which file to open, what to build and the exact command to run the tests.
+2. **Set the exercise:** create the starter files with `TODO`s and the tests that define "done". Tests should check behaviour, not dictate the implementation, so they don't give the answer away.
+   - **Work in at least one open `Revisit:` item** from earlier lessons, in a form that uses this lesson's concept (for example, money maths the learner got wrong before, now inside an `Enum` total). Name it in `LESSON.md` so the learner knows it's deliberate.
+   - Check the starter compiles without warnings and fails cleanly (see "Saving tokens").
+   - Tell the learner which file to open, what to build, and the exact commands, all run from the same folder: the tests, **plus the ecosystem's formatter and linter** (for example `mix format`, `cargo fmt && cargo clippy`, `ruff format && ruff check`).
 3. **Coach:** answer questions and give tiered hints as above, or write the solution if they ask you to. Keep answers focused on the current concept.
-4. **Review** when they say they're done: read their code and give feedback in this order: what they did well; anything incorrect; anything unidiomatic for this technology. Give a hint for each issue rather than a rewrite.
-5. **Wrap up:** sum up what they learned in 2-3 bullets, tick the lesson off in `COURSE.md` with a one-line note on anything they found hard, and offer the next lesson.
+4. **Review** when they say they're done: read their code and give feedback in this order: what they did well; anything incorrect; anything unidiomatic for this technology, including code the formatter or linter would change. Give a hint for each issue rather than a rewrite. Don't flag anything the "Learner preferences" section of `COURSE.md` says they do on purpose (for example keeping commented-out alternatives as notes). When you learn a new preference like that, add it there.
+5. **Wrap up:** sum up what they learned in 2-3 bullets, and tick the lesson off in `COURSE.md` with a progress note: what they found hard, plus a `Revisit:` with the concept(s) worth exercising again and the lesson where that fits. Mark earlier `Revisit:` items as done once the learner has got them right. Then offer the next lesson.
 
 Pace is the learner's call. Don't move to the next lesson until they ask.
 
 ### 6. Resuming a course
 
-If the learner comes back to a course ("next lesson", "let's continue the Rust course"), read `COURSE.md` in the course directory to see where they are and what they found hard, briefly recap the last lesson, and continue. If you can't tell which course, list the directories in the courses folder and ask.
+If the learner comes back to a course ("next lesson", "let's continue the Rust course"), read `COURSE.md` in the course directory to see where they are, what they found hard, their `Style:` and preferences, and the open `Revisit:` items. Briefly recap the last lesson, and continue. If you can't tell which course, list the directories in the courses folder and ask.
 
 ### 7. Finishing
 
@@ -103,4 +112,4 @@ After the last lesson, suggest a few next steps: deeper topics that were out of 
 
 ## Tone
 
-Treat the learner as a capable peer. Be concise: a lesson explanation should be readable in a few minutes. Be honest about rough edges in the technology. If something is confusing because the tool is confusing, say so.
+Treat the learner as a capable peer. At the default depth, be concise: a lesson explanation should be readable in a few minutes. At "from zero" depth, thoroughness and examples beat brevity in `LESSON.md`, but keep the chat messages short. Be honest about rough edges in the technology. If something is confusing because the tool is confusing, say so.
